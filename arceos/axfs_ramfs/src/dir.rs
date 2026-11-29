@@ -67,6 +67,14 @@ impl DirNode {
         children.remove(name);
         Ok(())
     }
+
+    /// Renames a node in this directory from `src` to `dst`.
+    pub fn rename_node(&self, src: &str, dst: &str) -> VfsResult {
+        let mut children = self.children.write();
+        let node = children.remove(src).ok_or(VfsError::NotFound)?;
+        children.insert(dst.into(), node);
+        Ok(())
+    }
 }
 
 impl VfsNodeOps for DirNode {
@@ -162,6 +170,39 @@ impl VfsNodeOps for DirNode {
             Err(VfsError::InvalidInput) // remove '.' or '..
         } else {
             self.remove_node(name)
+        }
+    }
+
+    /// Only supports renaming within the same directory, so the new name is
+    /// the last component of `dst_path`.
+    fn rename(&self, src_path: &str, dst_path: &str) -> VfsResult {
+        log::debug!("rename at ramfs: {} -> {}", src_path, dst_path);
+        let (name, rest) = split_path(src_path);
+        if let Some(rest) = rest {
+            match name {
+                "" | "." => self.rename(rest, dst_path),
+                ".." => self
+                    .parent()
+                    .ok_or(VfsError::NotFound)?
+                    .rename(rest, dst_path),
+                _ => {
+                    let subdir = self
+                        .children
+                        .read()
+                        .get(name)
+                        .ok_or(VfsError::NotFound)?
+                        .clone();
+                    subdir.rename(rest, dst_path)
+                }
+            }
+        } else if name.is_empty() || name == "." || name == ".." {
+            Err(VfsError::InvalidInput)
+        } else {
+            let dst_name = dst_path.trim_end_matches('/').rsplit('/').next().unwrap_or("");
+            if dst_name.is_empty() || dst_name == "." || dst_name == ".." {
+                return Err(VfsError::InvalidInput);
+            }
+            self.rename_node(name, dst_name)
         }
     }
 
