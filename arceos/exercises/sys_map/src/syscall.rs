@@ -8,6 +8,9 @@ use axtask::current;
 use axtask::TaskExtRef;
 use axhal::paging::MappingFlags;
 use arceos_posix_api as api;
+use alloc::vec;
+use axhal::mem::VirtAddr;
+use memory_addr::VirtAddrRange;
 
 const SYS_IOCTL: usize = 29;
 const SYS_OPENAT: usize = 56;
@@ -140,7 +143,37 @@ fn sys_mmap(
     fd: i32,
     _offset: isize,
 ) -> isize {
-    unimplemented!("no sys_mmap!");
+    syscall_body!(sys_mmap, {
+        let prot = MmapProt::from_bits_truncate(prot);
+        let flags = MmapFlags::from_bits_truncate(flags);
+        let size = memory_addr::align_up_4k(length);
+
+        let curr = current();
+        let mut aspace = curr.task_ext().aspace.lock();
+
+        // 1. find a free virtual area (or use the given one for MAP_FIXED)
+        let hint = VirtAddr::from(addr as usize);
+        let start = if flags.contains(MmapFlags::MAP_FIXED) {
+            hint
+        } else {
+            aspace
+                .find_free_area(hint, size, VirtAddrRange::new(aspace.base(), aspace.end()))
+                .ok_or(LinuxError::ENOMEM)?
+        };
+
+        // 2. allocate physical pages and map them into the user space
+        aspace.map_alloc(start, size, prot.into(), true)?;
+
+        // 3. fill the area with the file content
+        if !flags.contains(MmapFlags::MAP_ANONYMOUS) {
+            let mut buf = vec![0u8; length];
+            let n = api::get_file_like(fd)?.read(&mut buf)?;
+            aspace.write(start, &buf[..n])?;
+        }
+
+        // 4. return the mapped address
+        Ok(start.as_usize())
+    })
 }
 
 fn sys_openat(dfd: c_int, fname: *const c_char, flags: c_int, mode: api::ctypes::mode_t) -> isize {
