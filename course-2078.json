@@ -2,8 +2,8 @@
   "schema": 1,
   "courseId": 2078,
   "repository": "LearningOS/2026a-arceos-JimmyBynex",
-  "commit": "0038f2e270325ca90b8279b05761a6c5857e8688",
-  "score": 100,
+  "commit": "ed1d0c820f532ef20cc00a1274be040107a7c46a",
+  "score": 200,
   "totalScore": 600,
   "exercises": [
     {
@@ -16,8 +16,8 @@
     {
       "name": "ramfs_rename",
       "max": 100,
-      "score": 0,
-      "status": "fail",
+      "score": 100,
+      "status": "pass",
       "exitCode": 0
     },
     {
@@ -45,14 +45,14 @@
       "name": "simple_hv",
       "max": 100,
       "score": 0,
-      "status": "fail",
-      "exitCode": 0
+      "status": "timeout",
+      "exitCode": 124
     }
   ],
   "student": "JimmyBynex",
-  "runId": "46217715609",
-  "runAttempt": "1",
+  "runId": "46220426636",
+  "runAttempt": "2",
   "upload": {
-    "status": "accepted"
+    "status": "pending"
   }
 }
